@@ -4,6 +4,12 @@
 
 流光 (PrismFlowAgent) 是一个全栈自动化资讯处理系统。它能帮你从 GitHub、RSS、社交媒体抓取海量信息，利用最强的 AI (Gemini/Claude/GPT) 进行深度总结，并自动分发到你的微信公众号、GitHub 仓库或 RSS 订阅源。
 
+## 项目来源与说明
+
+本项目 Fork 自 [justlovemaki/PrismFlowAgent](https://github.com/justlovemaki/PrismFlowAgent)。感谢原作者提供完整的项目架构与开源实现。
+
+本仓库主要用于个人学习、技术实践和功能探索。在原项目基础上增加了一些小功能，包括更稳定的 GitHub Trending 数据获取、仓库 README 补充、AI Provider 回退，以及每日热点短视频脚本生成等。若需要了解原始项目、获取上游更新或参与原项目开发，请访问上述仓库。
+
 ---
 
 ## 🌟 核心亮点 (Core Highlights)
