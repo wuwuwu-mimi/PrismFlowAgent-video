@@ -69,6 +69,10 @@ export class ServiceContext {
     return this.services.agentService;
   }
 
+  public get videoService() {
+    return this.services.videoService;
+  }
+
   public get memoryService() {
     return this.services.memoryService;
   }

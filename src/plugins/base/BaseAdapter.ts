@@ -35,9 +35,10 @@ export abstract class BaseAdapter {
 
       LogService.info(`[Adapter: ${this.name}] Successfully fetched and transformed ${transformedData.length} items.`);
       return transformedData;
-    } catch (error: any) {
-      LogService.error(`[Adapter: ${this.name}] Fetch error: ${error.message}`);
-      return [];
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      LogService.error(`[Adapter: ${this.name}] Fetch error: ${message}`);
+      throw error;
     }
   }
 }

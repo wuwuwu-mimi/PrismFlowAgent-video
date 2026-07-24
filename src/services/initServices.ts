@@ -7,11 +7,16 @@ import { PromptService } from './PromptService.js';
 import { SchedulerService } from './SchedulerService.js';
 import { GeminiProvider, OpenAIProvider, AnthropicProvider, OllamaProvider, AIProvider, createAIProvider } from './AIProvider.js';
 import { AgentService } from './agents/AgentService.js';
+import { VideoService } from './VideoService.js';
 import { MCPService } from './agents/MCPService.js';
 import { SkillStoreService } from './agents/SkillStoreService.js';
 
 import { SkillService } from './agents/SkillService.js';
-import { MEMORY_READ_AGENT_ID, MEMORY_WRITE_AGENT_ID } from './agents/defaultAgentIds.js';
+import {
+  MEMORY_READ_AGENT_ID,
+  MEMORY_WRITE_AGENT_ID,
+  SHORT_VIDEO_WRITER_AGENT_ID
+} from './agents/defaultAgentIds.js';
 import { syncSkillsFromFilesystem } from './agents/SkillSyncService.js';
 import { MemoryService } from './memory/MemoryService.js';
 import { KnowledgeBaseService } from './knowledge/KnowledgeBaseService.js';
@@ -40,6 +45,7 @@ export interface AppServices {
   taskService: TaskService;
   schedulerService: SchedulerService;
   agentService: AgentService | null;
+  videoService: VideoService | null;
   memoryService: MemoryService;
   knowledgeBaseService: KnowledgeBaseService;
   mcpService: MCPService;
@@ -97,6 +103,7 @@ export async function initServices(store: LocalStore): Promise<AppServices> {
 
   const mcpService = new MCPService(proxyAgent);
   const agentService = aiProvider ? new AgentService(store, aiProvider, skillService, mcpService, proxyAgent) : null;
+  const videoService = agentService ? new VideoService(agentService) : null;
   const memoryService = new MemoryService(store, agentService);
   const knowledgeBaseService = new KnowledgeBaseService(store, agentService);
   
@@ -158,6 +165,7 @@ export async function initServices(store: LocalStore): Promise<AppServices> {
     taskService,
     schedulerService,
     agentService,
+    videoService,
     memoryService,
     knowledgeBaseService,
     mcpService,
@@ -238,7 +246,13 @@ function initAdapters(settings: SystemSettings, proxyAgent?: ProxyAgent, transla
         const adapter = new (AdapterClass as any)(
           item.name, 
           item.category, 
-          { ...item, fetchDays: config.fetchDays } // 合并全局配置到 itemConfig
+          {
+            ...item,
+            fetchDays: config.fetchDays,
+            ...(config.adapterType === 'GitHubTrendingAdapter'
+              ? { githubToken: settings.GLOBAL_GITHUB_TOKEN }
+              : {})
+          } // 合并全局配置到 itemConfig
         );
 
         // 注入依赖 (如果适配器需要)
@@ -369,6 +383,29 @@ async function seedDefaultAgents(store: LocalStore, agentService: AgentService, 
       });
     }
     await store.put('default_agents_initialized', true);
+  }
+
+  const shortVideoWriter = agents.find(a => a.id === SHORT_VIDEO_WRITER_AGENT_ID);
+  if (!shortVideoWriter) {
+    await store.saveAgent({
+      id: SHORT_VIDEO_WRITER_AGENT_ID,
+      name: 'Short Video Writer',
+      description: 'Generates a structured short-video script from selected source items.',
+      systemPrompt: PromptService.getInstance().getPrompt('short_video_writer'),
+      providerId: settings.ACTIVE_AI_PROVIDER_ID,
+      model: defaultModel,
+      temperature: 0.7,
+      toolIds: ['submit_short_video_script'],
+      skillIds: [],
+      mcpServerIds: [],
+      category: 'content'
+    });
+  } else {
+    const toolIds = Array.isArray(shortVideoWriter.toolIds) ? shortVideoWriter.toolIds : [];
+    if (!toolIds.includes('submit_short_video_script')) {
+      shortVideoWriter.toolIds = [...toolIds, 'submit_short_video_script'];
+      await store.saveAgent(shortVideoWriter);
+    }
   }
 
   // 2. 种子化系统内置 Agent (这些 Agent 对系统功能至关重要，且默认隐藏)

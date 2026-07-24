@@ -4,6 +4,7 @@ import { AdapterRegistry } from '../../registries/AdapterRegistry.js';
 import { PublisherRegistry } from '../../registries/PublisherRegistry.js';
 import { StorageRegistry } from '../../registries/StorageRegistry.js';
 import { LogService } from '../../services/LogService.js';
+import { SettingsValidationError } from '../../services/AdapterConfigPolicy.js';
 
 export async function registerSettingsRoutes(fastify: FastifyInstance, deps: RouteDeps) {
   const { store, context } = deps;
@@ -30,33 +31,15 @@ export async function registerSettingsRoutes(fastify: FastifyInstance, deps: Rou
 
     try {
       const newSettings = request.body as any;
-      const currentSettings = await store.get('system_settings') || {};
+      await context.configService.updateSettings(newSettings);
       
-      // 深度合并，确保数组字段被正确覆盖而不是合并
-      const updatedSettings = { ...currentSettings };
-      for (const key in newSettings) {
-        if (newSettings.hasOwnProperty(key)) {
-          updatedSettings[key] = newSettings[key];
-        }
-      }
-      
-      // 日志记录保存前后的 CLOSED_PLUGINS
-      LogService.info(`Saving settings - CLOSED_PLUGINS before: ${JSON.stringify(currentSettings.CLOSED_PLUGINS || [])}`);
-      LogService.info(`Saving settings - CLOSED_PLUGINS after: ${JSON.stringify(updatedSettings.CLOSED_PLUGINS || [])}`);
-      
-      await store.put('system_settings', updatedSettings);
-      
-      // 验证保存是否成功
-      const savedSettings = await store.get('system_settings');
-      LogService.info(`Saved settings - CLOSED_PLUGINS verified: ${JSON.stringify(savedSettings.CLOSED_PLUGINS || [])}`);
-      
-      // --- CRITICAL: Reload context after saving ---
       await context.reload();
       
       return { status: 'success' };
     } catch (error: any) {
       LogService.error(`Failed to save settings: ${error.message}`);
-      reply.status(500).send({ error: error.message });
+      const status = error instanceof SettingsValidationError ? 400 : 500;
+      reply.status(status).send({ error: error.message });
     }
   });
 

@@ -14,6 +14,7 @@ import KnowledgeBase from './pages/KnowledgeBase';
 import PluginManagement from './pages/PluginManagement';
 import Settings from './pages/Settings';
 import Login from './pages/Login';
+import VideoScripts from './pages/VideoScripts';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated } = useAuth();
@@ -51,6 +52,7 @@ function App() {
                          <Route path="/knowledge" element={<KnowledgeBase />} />
                          <Route path="/plugins" element={<PluginManagement />} />
                          <Route path="/settings" element={<Settings />} />
+                         <Route path='/video-scripts' element={<VideoScripts />} />
                        </Routes>
                     </AppLayout>
                   </ProtectedRoute>
