@@ -25,6 +25,7 @@ import { registerScheduleRoutes } from './routes/scheduleRoutes.js';
 import { registerMcpRoutes } from './routes/mcpRoutes.js';
 import { registerKbRoutes } from './routes/kbRoutes.js';
 import { registerMemoryRoutes } from './routes/memoryRoutes.js';
+import { registerVideoRoutes } from './routes/videoRoutes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -88,6 +89,7 @@ export async function createServer(existingStore?: LocalStore) {
   await registerMcpRoutes(fastify, deps);
   await registerKbRoutes(fastify, deps);
   await registerMemoryRoutes(fastify, deps);
+  await registerVideoRoutes(fastify, deps);
 
   // Backward-compatible alias (now authenticated under /api)
   fastify.post('/api/writeData', async (request, reply) => {

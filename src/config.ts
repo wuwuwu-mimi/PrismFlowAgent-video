@@ -1,5 +1,6 @@
 import { SystemSettings } from './types/config.js';
-
+import dotenv from 'dotenv';
+dotenv.config()
 export const defaultSettings: SystemSettings = {
   ACTIVE_AI_PROVIDER_ID: 'default-gemini',
   AI_PROVIDERS: [
@@ -127,10 +128,18 @@ export const defaultSettings: SystemSettings = {
       category: 'githubTrending',
       adapterType: 'GitHubTrendingAdapter',
       enabled: true,
-      apiUrl: 'https://git-trending.justlikemaki.vip/topone/?since=',
+      apiUrl: 'https://raw.githubusercontent.com/isboyjc/github-trending-api/main/data',
+      isBuiltin: true,
       items: [
-        { id: 'daily', name: '每日热门', category: 'githubTrending', since: 'daily', enabled: true, useProxy: false },
-        { id: 'weekly', name: '每周热门', category: 'githubTrending', since: 'weekly', enabled: false, useProxy: false }
+        {
+          id: 'github-trending-default',
+          name: 'GitHub Trending',
+          category: 'githubTrending',
+          since: 'daily',
+          language: 'all',
+          enabled: true,
+          useProxy: false
+        }
       ]
     },
     {
@@ -181,7 +190,7 @@ export const defaultSettings: SystemSettings = {
   KNOWLEDGE_SYSTEM_TYPE: 'hierarchical',
   MEMORY_SYSTEM_TYPE: 'hierarchical',
   SKILL_STORE_API_KEY: '',
-  GLOBAL_GITHUB_TOKEN: ''
+  GLOBAL_GITHUB_TOKEN: process.env.GITHUB_TOKEN,
 };
 
 

@@ -566,7 +566,7 @@ const Agents: React.FC = () => {
                         }}
                         className="w-full appearance-none px-4 py-2.5 bg-slate-50 dark:bg-surface-dark border border-slate-200 dark:border-white/5 rounded-xl text-sm outline-none focus:ring-2 focus:ring-primary/20 transition-all cursor-pointer dark:text-white"
                       >
-                        <option value="">请选择提供商</option>
+                        <option value="">跟随系统当前提供商</option>
                         {(settings.AI_PROVIDERS || [])
                           .filter((p: any) => !(settings.CLOSED_PLUGINS || []).includes(p.id))
                           .map((p: any) => (

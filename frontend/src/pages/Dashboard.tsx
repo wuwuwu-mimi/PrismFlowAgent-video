@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import { getStats, getAdapters, getLogs, triggerIngestion, syncAdapter, clearAdapterData } from '../services/dashboardService';
 import { getSettings } from '../services/settingsService';
 import { getTodayShanghai } from '../utils/dateUtils';
@@ -40,7 +41,7 @@ interface Log {
 }
 
 const Dashboard: React.FC = () => {
-  const { success: toastSuccess, error: toastError } = useToast();
+  const { success: toastSuccess, error: toastError, warning: toastWarning } = useToast();
   const [statsData, setStatsData] = useState<Stats | null>(null);
   const [adaptersData, setAdaptersData] = useState<Record<string, Adapter>>({});
   const [logsData, setLogsData] = useState<Log[]>([]);
@@ -92,11 +93,15 @@ const Dashboard: React.FC = () => {
     if (syncingAdapters[name]) return;
     setSyncingAdapters(prev => ({ ...prev, [name]: true }));
     try {
-      await syncAdapter(name, params);
+      const result = await syncAdapter(name, params);
       // 抓取成功后立即清理内容筛选页面的缓存，确保用户看到最新数据
       clearCache(CACHE_KEYS.SELECTION_ITEMS);
       await fetchData();
-      toastSuccess(`同步成功: ${name}`);
+      if (result.count > 0) {
+        toastSuccess(`同步成功: ${name}，新增 ${result.count} 条数据`);
+      } else {
+        toastWarning(`${name} 本次没有新增数据，请检查来源地址、筛选条件，或数据是否已存在`);
+      }
     } catch (error) {
 
       console.error(`Sync failed for ${name}:`, error);
@@ -149,11 +154,15 @@ const Dashboard: React.FC = () => {
     if (syncing) return;
     setSyncing(true);
     try {
-      await triggerIngestion();
+      const result = await triggerIngestion();
       // 抓取成功后立即清理内容筛选页面的缓存
       clearCache(CACHE_KEYS.SELECTION_ITEMS);
       await fetchData();
-      toastSuccess('抓取任务已启动');
+      if (result.count > 0) {
+        toastSuccess(`抓取完成，新增 ${result.count} 条数据`);
+      } else {
+        toastWarning('本次没有新增数据。请先在系统设置中配置并启用至少一个数据源');
+      }
     } catch (error) {
 
       console.error('Sync failed:', error);
@@ -371,7 +380,16 @@ const Dashboard: React.FC = () => {
                   <tbody className="divide-y divide-slate-100 dark:divide-white/5 text-sm">
                     {Object.entries(adaptersData).length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-6 py-10 text-center text-slate-500">暂无数据源</td>
+                        <td colSpan={6} className="px-6 py-10 text-center">
+                          <div className="flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
+                            <span className="material-symbols-outlined text-3xl text-slate-300 dark:text-slate-600">link_off</span>
+                            <p className="text-sm">当前没有已启用的数据源，后端不会发起任何抓取请求。</p>
+                            <Link to="/settings" className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-primary/80 transition-colors">
+                              <span className="material-symbols-outlined text-lg">settings</span>
+                              前往系统设置配置适配器和来源地址
+                            </Link>
+                          </div>
+                        </td>
                       </tr>
                     ) : (
                       Object.entries(adaptersData).map(([id, adapter]) => {

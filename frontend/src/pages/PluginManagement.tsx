@@ -86,6 +86,7 @@ const PluginManagement: React.FC = () => {
     const id = type === 'adapter' ? plugin.type : plugin.id;
     const enabled = !isClosed(id);
     const isBuiltin = plugin.isBuiltin === true;
+    const isProtectedAdapter = type === 'adapter' && id === 'GitHubTrendingAdapter';
     
     return (
       <motion.div 
@@ -125,11 +126,13 @@ const PluginManagement: React.FC = () => {
             <input 
               type="checkbox" 
               className="sr-only peer"
+              aria-label={`${plugin.name} 插件`}
               checked={enabled}
               onChange={() => togglePlugin(id)}
-              disabled={isSaving}
+              disabled={isSaving || isProtectedAdapter}
+              title={isProtectedAdapter ? '请在系统设置的数据源列表中启用或禁用' : undefined}
             />
-            <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+            <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-disabled:cursor-not-allowed peer-disabled:opacity-60 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
           </label>
         </div>
         

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { getSettings, saveSettings, getModels, getPluginMetadata, testProvider, importOPML, getApiKeys, deleteApiKey, createApiKey, updateApiKey } from '../services/settingsService';
+import { getSettings, saveSettings, getModels, getPluginMetadata, testProvider, getApiKeys, deleteApiKey, createApiKey, updateApiKey } from '../services/settingsService';
 import { agentService } from '../services/agentService';
 import IconPicker from '../components/UI/IconPicker';
 import { useToast } from '../context/ToastContext.js';
@@ -20,7 +20,6 @@ const Settings: React.FC = () => {
   const [providerModels, setProviderModels] = useState<Record<string, string[]>>({});
   const [isFetchingModels, setIsFetchingModels] = useState<Record<string, boolean>>({});
   const [isTestingProvider, setIsTestingProvider] = useState<Record<string, boolean>>({});
-  const [isImportingOPML, setIsImportingOPML] = useState(false);
   const [showApiKeys, setShowApiKeys] = useState<Record<string, boolean>>({});
   const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
   const [expandedProviders, setExpandedProviders] = useState<Record<string, boolean>>({});
@@ -106,34 +105,6 @@ const Settings: React.FC = () => {
       toastError('保存配置失败，请检查网络或控制台。');
     } finally {
       setIsSaving(false);
-    }
-  };
-
-  const handleImportOPML = (adapterId?: string) => async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    try {
-      setIsImportingOPML(true);
-      const reader = new FileReader();
-      reader.onload = async (event) => {
-        try {
-          const content = event.target?.result as string;
-          const result = await importOPML(content, adapterId);
-          toastSuccess(`导入成功！共发现 ${result.count} 个订阅源，新增 ${result.added} 个。`);
-          loadSettings(); // 重新加载以显示新导入的项
-        } catch (error: any) {
-          toastError('导入失败：' + (error.message || '格式不正确'));
-        } finally {
-          setIsImportingOPML(false);
-          // 清除 input
-          e.target.value = '';
-        }
-      };
-      reader.readAsText(file);
-    } catch (error) {
-      toastError('读取文件失败');
-      setIsImportingOPML(false);
     }
   };
 
@@ -456,7 +427,7 @@ const Settings: React.FC = () => {
         { label: '系统访问密码', key: 'SYSTEM_PASSWORD', type: 'password', placeholder: '在此设置新的系统密码' },
         { label: '登录过期时间', key: 'AUTH_EXPIRE_TIME', type: 'text', placeholder: '例如: 7d, 24h, 1h' },
         { label: 'Skill Store API Key', key: 'SKILL_STORE_API_KEY', type: 'password', placeholder: '用于在线安装技能' },
-        { label: 'Global GitHub Token', key: 'GLOBAL_GITHUB_TOKEN', type: 'password', placeholder: '全局 GitHub 访问令牌，用于 GitHub 导入及发布' },
+        { label: 'Global GitHub Token', key: 'GLOBAL_GITHUB_TOKEN', type: 'password', placeholder: '用于 Trending README 获取、GitHub 导入及发布' },
         { label: 'Ark API Key (豆包图片生成)', key: 'ARK_API_KEY', type: 'password', placeholder: '用于调用豆包图片生成接口' },
       ]
     }
@@ -487,93 +458,6 @@ const Settings: React.FC = () => {
       adapters[adapterIdx] = updatedAdapter;
       return { ...prev, ADAPTERS: adapters };
     });
-  };
-
-  const handleAddItem = (adapterId: string) => {
-    setSettings(prev => {
-      const adapters = [...(prev.ADAPTERS || [])];
-      const adapterIdx = adapters.findIndex(a => a.id === adapterId);
-      if (adapterIdx === -1) return prev;
-
-      const adapter = adapters[adapterIdx];
-      const adapterMeta = pluginMetadata.adapters.find(a => a.type === adapter.adapterType);
-      
-      const newItemId = Math.random().toString(36).substr(2, 9);
-      
-      // 确保获取有效的默认分类
-      const categories = prev.CATEGORIES || [];
-      let defaultCategory = categories[0]?.id || 'news';
-      if (adapter.adapterType === 'GitHubTrendingAdapter') {
-        const ghCat = categories.find((c: any) => c.id?.toLowerCase().includes('github'));
-        if (ghCat) defaultCategory = ghCat.id;
-      }
-
-      // 动态生成初始值
-      const newItem: any = { 
-        id: newItemId, 
-        name: '新数据项', 
-        category: defaultCategory, 
-        enabled: true, 
-        useProxy: false 
-      };
-
-      // 从元数据中填充默认字段 (仅限 item 作用域)
-      if (adapterMeta && adapterMeta.configFields) {
-        adapterMeta.configFields.forEach((f: any) => {
-          if (f.default !== undefined && (f.scope === 'item' || !f.scope)) {
-            newItem[f.key] = f.default;
-          }
-        });
-      }
-
-      adapters[adapterIdx] = {
-        ...adapter,
-        items: [...(adapter.items || []), newItem]
-      };
-      return { ...prev, ADAPTERS: adapters };
-    });
-  };
-
-
-  const handleDeleteItem = (adapterId: string, itemId: string) => {
-    setSettings(prev => {
-      const adapters = [...(prev.ADAPTERS || [])];
-      const adapterIdx = adapters.findIndex(a => a.id === adapterId);
-      if (adapterIdx === -1) return prev;
-
-      const adapter = adapters[adapterIdx];
-      adapters[adapterIdx] = {
-        ...adapter,
-        items: (adapter.items || []).filter((i: any) => i.id !== itemId)
-      };
-      return { ...prev, ADAPTERS: adapters };
-    });
-  };
-
-  const handleAddAdapter = (type: string) => {
-    const meta = pluginMetadata.adapters.find(a => a.type === type);
-    if (!meta) return;
-
-    setSettings(prev => {
-      const adapters = [...(prev.ADAPTERS || [])];
-      const newAdapter = {
-        id: `adapter-${Math.random().toString(36).substr(2, 5)}`,
-        name: meta.name,
-        adapterType: type as any,
-        enabled: true,
-        apiUrl: '',
-        items: []
-      };
-      return { ...prev, ADAPTERS: [...adapters, newAdapter] };
-    });
-  };
-
-  const handleDeleteAdapter = (id: string) => {
-    if (!window.confirm('确定要删除整个适配器组及其所有子项吗？')) return;
-    setSettings(prev => ({
-      ...prev,
-      ADAPTERS: (prev.ADAPTERS || []).filter((a: any) => a.id !== id)
-    }));
   };
 
   const handleCategoryChange = (id: string, field: string, value: any) => {
@@ -697,52 +581,6 @@ const Settings: React.FC = () => {
       return { ...prev, CATEGORIES: categories };
     });
   };
-
-  const handleMoveAdapter = (id: string, direction: 'up' | 'down') => {
-    setSettings(prev => {
-      const originalAdapters = [...(prev.ADAPTERS || [])];
-      const closedPlugins = prev.CLOSED_PLUGINS || [];
-      const visibleIdxs = originalAdapters
-        .map((a, i) => !closedPlugins.includes(a.adapterType) ? i : -1)
-        .filter(i => i !== -1);
-      
-      const currentIdxInOriginal = originalAdapters.findIndex(a => a.id === id);
-      if (currentIdxInOriginal === -1) return prev;
-      
-      const currentIdxInVisible = visibleIdxs.indexOf(currentIdxInOriginal);
-      if (currentIdxInVisible === -1) return prev;
-      
-      const targetIdxInVisible = direction === 'up' ? currentIdxInVisible - 1 : currentIdxInVisible + 1;
-      if (targetIdxInVisible < 0 || targetIdxInVisible >= visibleIdxs.length) return prev;
-      
-      const targetIdxInOriginal = visibleIdxs[targetIdxInVisible];
-      
-      [originalAdapters[currentIdxInOriginal], originalAdapters[targetIdxInOriginal]] = [originalAdapters[targetIdxInOriginal], originalAdapters[currentIdxInOriginal]];
-      
-      return { ...prev, ADAPTERS: originalAdapters };
-    });
-  };
-
-  const handleMoveAdapterItem = (adapterId: string, itemId: string, direction: 'up' | 'down') => {
-    setSettings(prev => {
-      const adapters = [...(prev.ADAPTERS || [])];
-      const adapterIdx = adapters.findIndex(a => a.id === adapterId);
-      if (adapterIdx === -1) return prev;
-      
-      const items = [...(adapters[adapterIdx].items || [])];
-      const itemIdx = items.findIndex(i => i.id === itemId);
-      if (itemIdx === -1) return prev;
-      
-      const targetIdx = direction === 'up' ? itemIdx - 1 : itemIdx + 1;
-      if (targetIdx < 0 || targetIdx >= items.length) return prev;
-      
-      [items[itemIdx], items[targetIdx]] = [items[targetIdx], items[itemIdx]];
-      
-      adapters[adapterIdx] = { ...adapters[adapterIdx], items };
-      return { ...prev, ADAPTERS: adapters };
-    });
-  };
-
 
   const handleAddCategory = () => {
     setSettings(prev => {
@@ -1468,7 +1306,12 @@ const Settings: React.FC = () => {
       return (
         <div className="col-span-full space-y-6">
           <div className="flex items-center justify-between mb-4">
-            <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">适配器列表</h4>
+            <div>
+              <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">数据源列表</h4>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                当前版本仅允许调整已有数据源；新增、导入和删除入口已暂时关闭。
+              </p>
+            </div>
           </div>
           <div className="grid gap-6">
             {adapters.map((adapter: any, idx: number) => (
@@ -1498,56 +1341,18 @@ const Settings: React.FC = () => {
                       <span className="text-xs px-2 py-0.5 bg-slate-200 dark:bg-white/10 rounded text-slate-600 dark:text-slate-400 font-mono">
                         {adapter.adapterType}
                       </span>
+                      {adapter.isBuiltin && (
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary font-bold">
+                          内置数据源
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-3">
-                      <div className="flex items-center gap-1">
-                        <button 
-                          onClick={() => handleMoveAdapter(adapter.id, 'up')}
-                          disabled={idx === 0}
-                          title="上移适配器组"
-                          className="w-8 h-8 flex items-center justify-center text-slate-300 hover:text-primary hover:bg-primary/10 rounded-full transition-all disabled:opacity-10 disabled:cursor-not-allowed"
-                        >
-                          <span className="material-symbols-outlined text-xl">arrow_upward</span>
-                        </button>
-                        <button 
-                          onClick={() => handleMoveAdapter(adapter.id, 'down')}
-                          disabled={idx === adapters.length - 1}
-                          title="下移适配器组"
-                          className="w-8 h-8 flex items-center justify-center text-slate-300 hover:text-primary hover:bg-primary/10 rounded-full transition-all disabled:opacity-10 disabled:cursor-not-allowed"
-                        >
-                          <span className="material-symbols-outlined text-xl">arrow_downward</span>
-                        </button>
-                      </div>
-                      <div className="w-px h-4 bg-slate-200 dark:bg-white/10 mx-0.5"></div>
-                      {adapter.adapterType === 'RSSAdapter' && (
-                        <label className={`
-                          flex items-center gap-2 px-3 py-1 bg-primary/10 text-primary hover:bg-primary hover:text-white rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer
-                          ${isImportingOPML ? 'opacity-50 cursor-not-allowed' : ''}
-                        `}>
-                          <span className="material-symbols-outlined text-sm">
-                            {isImportingOPML ? 'hourglass_top' : 'upload_file'}
-                          </span>
-                          {isImportingOPML ? '正在解析...' : '导入 OPML'}
-                          <input 
-                            type="file" 
-                            accept=".opml,.xml" 
-                            className="hidden" 
-                            onChange={handleImportOPML(adapter.id)}
-                            disabled={isImportingOPML}
-                          />
-                        </label>
-                      )}
-                      <button 
-                        onClick={() => handleDeleteAdapter(adapter.id)}
-                        className="w-8 h-8 flex items-center justify-center text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-full transition-all"
-                        title="删除整个适配器组"
-                      >
-                        <span className="material-symbols-outlined text-xl">delete</span>
-                      </button>
                       <label className="relative inline-flex items-center cursor-pointer">
                         <input 
                           type="checkbox" 
                           className="sr-only peer"
+                          aria-label={`${adapter.name} 数据源`}
                           checked={adapter.enabled}
                           onChange={(e) => handleAdapterChange(adapter.id, null, 'enabled', e.target.checked)}
                         />
@@ -1555,7 +1360,15 @@ const Settings: React.FC = () => {
                       </label>
                     </div>
                   </div>
-                  {adapter.enabled && (
+                  {adapter.enabled && adapter.isBuiltin && (
+                    <div className="rounded-xl border border-primary/10 bg-white/70 dark:bg-black/10 px-4 py-3">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">固定数据接口</div>
+                      <code className="mt-1 block break-all text-xs text-slate-600 dark:text-slate-300">
+                        {adapter.apiUrl}/&#123;since&#125;/&#123;language&#125;.json
+                      </code>
+                    </div>
+                  )}
+                  {adapter.enabled && !adapter.isBuiltin && (
                     <div className="space-y-4">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {(() => {
@@ -1587,7 +1400,15 @@ const Settings: React.FC = () => {
                         `}
                       >
                         <div className="flex-1 space-y-4">
-                          <div className="flex flex-wrap items-center gap-3">
+                          {adapter.isBuiltin && (
+                            <div>
+                              <div className="font-semibold text-slate-900 dark:text-white">榜单参数</div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400">
+                                周期新增 Star 会按日榜、周榜或月榜分别标注。
+                              </div>
+                            </div>
+                          )}
+                          <div className={adapter.isBuiltin ? 'hidden' : 'flex flex-wrap items-center gap-3'}>
                             <input 
                               type="text"
                               value={item.name}
@@ -1645,81 +1466,26 @@ const Settings: React.FC = () => {
                         <div className="flex items-center justify-between md:justify-end gap-6 pt-4 md:pt-0 border-t md:border-none border-slate-100 dark:border-white/5">
                           <div className="md:hidden text-[10px] font-bold text-slate-400 uppercase tracking-widest">状态与操作</div>
                           <div className="flex items-center gap-4">
-                            <div className="flex flex-col gap-0">
-                              <button 
-                                onClick={() => handleMoveAdapterItem(adapter.id, item.id, 'up')}
-                                disabled={idx === 0}
-                                title="上移此项"
-                                className="w-6 h-4 flex items-center justify-center text-slate-300 hover:text-primary transition-all disabled:opacity-10 disabled:cursor-not-allowed"
-                              >
-                                <span className="material-symbols-outlined text-base">expand_less</span>
-                              </button>
-                              <button 
-                                onClick={() => handleMoveAdapterItem(adapter.id, item.id, 'down')}
-                                disabled={idx === adapter.items.length - 1}
-                                title="下移此项"
-                                className="w-6 h-4 flex items-center justify-center text-slate-300 hover:text-primary transition-all disabled:opacity-10 disabled:cursor-not-allowed"
-                              >
-                                <span className="material-symbols-outlined text-base">expand_more</span>
-                              </button>
-                            </div>
-                            <div className="w-px h-4 bg-slate-200 dark:bg-white/10 mx-0.5"></div>
-                            <label className="relative inline-flex items-center cursor-pointer">
+                            {!adapter.isBuiltin && <label className="relative inline-flex items-center cursor-pointer">
                               <input 
                                 type="checkbox" 
                                 className="sr-only peer"
+                                aria-label={`${item.name} 数据项`}
                                 checked={item.enabled}
                                 onChange={(e) => handleAdapterChange(adapter.id, item.id, 'enabled', e.target.checked)}
                               />
                               <div className="w-10 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
-                            </label>
-                            <button 
-                              onClick={() => handleDeleteItem(adapter.id, item.id)}
-                              className="w-9 h-9 inline-flex items-center justify-center text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-full transition-all"
-                              title="删除此项"
-                            >
-                              <span className="material-symbols-outlined text-xl">delete</span>
-                            </button>
+                            </label>}
                           </div>
                         </div>
                       </div>
                     ))}
-                    <button 
-                      onClick={() => handleAddItem(adapter.id)}
-                      className="w-full py-3 border-2 border-dashed border-slate-200 dark:border-white/5 rounded-xl text-slate-400 hover:text-primary hover:border-primary/50 hover:bg-primary/5 transition-all text-sm font-medium flex items-center justify-center gap-2"
-                    >
-                      <span className="material-symbols-outlined text-lg">add_circle</span>
-                      添加子项数据源
-                    </button>
                   </div>
                 )}
               </div>
             ))}
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center gap-4 p-6 bg-slate-50/50 dark:bg-white/[0.02] border-2 border-dashed border-slate-200 dark:border-white/10 rounded-2xl">
-            <div className="text-sm font-medium text-slate-500 dark:text-slate-400">新增适配器组：</div>
-            <div className="flex flex-1 gap-2 w-full">
-              <select 
-                id="new-adapter-type"
-                className="flex-1 px-4 py-2 bg-white dark:bg-surface-dark border border-slate-200 dark:border-white/5 rounded-xl text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-all"
-              >
-                {pluginMetadata.adapters.map(meta => (
-                  <option key={meta.type} value={meta.type}>{meta.name} ({meta.type})</option>
-                ))}
-              </select>
-              <button 
-                onClick={() => {
-                  const select = document.getElementById('new-adapter-type') as HTMLSelectElement;
-                  if (select) handleAddAdapter(select.value);
-                }}
-                className="px-6 py-2 bg-primary hover:bg-primary/90 text-white font-bold rounded-xl shadow-md shadow-primary/20 transition-all active:scale-95 flex items-center gap-2"
-              >
-                <span className="material-symbols-outlined text-lg">add</span>
-                添加
-              </button>
-            </div>
-          </div>
         </div>
       );
     }

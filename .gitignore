@@ -10,4 +10,7 @@ src/plugins/custom
 *.sqlite
 data/
 .DS_Store
+docs/
+.idea
+*.iml
 

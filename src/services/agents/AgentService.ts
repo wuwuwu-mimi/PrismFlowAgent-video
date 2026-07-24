@@ -24,6 +24,59 @@ export class AgentService {
     this.proxyAgent = proxyAgent;
   }
 
+  private getProviderConfigIssue(providerConfig: any, model?: string): string | null {
+    if (providerConfig.enabled === false) {
+      return '提供商已禁用';
+    }
+
+    if (!model) {
+      return '模型未配置';
+    }
+
+    const environmentKey = providerConfig.type === 'GEMINI'
+      ? process.env.GOOGLE_API_KEY
+      : providerConfig.type === 'CLAUDE'
+        ? process.env.ANTHROPIC_API_KEY
+        : providerConfig.type === 'OPENAI'
+          ? process.env.OPENAI_API_KEY
+          : undefined;
+
+    if (providerConfig.type !== 'OLLAMA' && !providerConfig.apiKey && !environmentKey) {
+      return 'API Key 未配置';
+    }
+
+    return null;
+  }
+
+  private async resolveProvider(agentDef: AgentDefinition, silent = false): Promise<AIProvider> {
+    if (!agentDef.providerId) {
+      return this.aiProvider;
+    }
+
+    const settings = await this.store.get('system_settings');
+    const providers = settings?.AI_PROVIDERS || [];
+    const providerConfig = providers.find((provider: any) => provider.id === agentDef.providerId);
+
+    if (!providerConfig) {
+      LogService.warn(`Agent ${agentDef.name} configured provider ${agentDef.providerId} was not found; falling back to the active provider.`);
+      return this.aiProvider;
+    }
+
+    const model = agentDef.model || providerConfig.models?.[0];
+    const issue = this.getProviderConfigIssue(providerConfig, model);
+    if (issue) {
+      LogService.warn(`Agent ${agentDef.name} configured provider ${providerConfig.id} is unavailable (${issue}); falling back to the active provider.`);
+      return this.aiProvider;
+    }
+
+    const dispatcher = providerConfig.useProxy === true ? this.proxyAgent : undefined;
+    if (!silent) {
+      LogService.info(`Initializing AI provider ${providerConfig.id} for agent ${agentDef.name}. Using Proxy: ${!!dispatcher}`);
+    }
+
+    return createAIProvider({ ...providerConfig, model }, dispatcher) || this.aiProvider;
+  }
+
   async runAgent(agentId: string, input: string, date?: string, options: { silent?: boolean; noTools?: boolean; noSkills?: boolean } = {}): Promise<AgentExecutionResult> {
     const agentDef = await this.store.getAgent(agentId);
     if (!agentDef) throw new Error(`Agent ${agentId} not found`);
@@ -32,23 +85,8 @@ export class AgentService {
       LogService.info(`Running agent: ${agentDef.name}${date ? ` for date: ${date}` : ''}`);
     }
 
-    // 0. Resolve AI Provider from agent's own config
-    let provider: AIProvider = this.aiProvider;
-    if (agentDef.providerId) {
-      const settings = await this.store.get('system_settings');
-      const providers = settings?.AI_PROVIDERS || [];
-      const providerConfig = providers.find((p: any) => p.id === agentDef.providerId);
-      if (providerConfig) {
-        const model = agentDef.model || providerConfig.models?.[0];
-        // 确保从 ServiceContext 或设置中获取代理 Agent
-        const dispatcher = providerConfig.useProxy === true ? (this as any).proxyAgent : undefined;
-        if (!options.silent) {
-          LogService.info(`Initializing AI provider ${providerConfig.id} for agent ${agentDef.name}. Using Proxy: ${!!dispatcher}`);
-        }
-        const created = createAIProvider({ ...providerConfig, model }, dispatcher);
-        if (created) provider = created;
-      }
-    }
+    // 0. Resolve AI Provider from agent's own config, with the active provider as fallback.
+    const provider = await this.resolveProvider(agentDef, options.silent);
 
     // 1. Prepare Skills
     const combinedSkillInstructions = options.noSkills
@@ -261,18 +299,7 @@ export class AgentService {
       LogService.info(`Streaming agent: ${agentDef.name}${date ? ` for date: ${date}` : ''}`);
     }
 
-    let provider: AIProvider = this.aiProvider;
-    if (agentDef.providerId) {
-      const settings = await this.store.get('system_settings');
-      const providers = settings?.AI_PROVIDERS || [];
-      const providerConfig = providers.find((p: any) => p.id === agentDef.providerId);
-      if (providerConfig) {
-        const model = agentDef.model || providerConfig.models?.[0];
-        const dispatcher = providerConfig.useProxy === true ? (this as any).proxyAgent : undefined;
-        const created = createAIProvider({ ...providerConfig, model }, dispatcher);
-        if (created) provider = created;
-      }
-    }
+    const provider = await this.resolveProvider(agentDef, options.silent);
 
     if (!provider.streamContent) {
       throw new Error(`Provider ${provider.name} does not support streaming`);

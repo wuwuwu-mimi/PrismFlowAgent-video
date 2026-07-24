@@ -60,7 +60,6 @@ export interface WorkflowDefinition {
   steps: WorkflowStep[];
   initialStepId: string;
 }
-
 export interface AgentExecutionResult {
   content: string;
   toolCalls?: any[];

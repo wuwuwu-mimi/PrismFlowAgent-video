@@ -27,6 +27,7 @@ export interface AdapterItemConfig {
   useProxy: boolean;
   category?: string;
   since?: string;
+  language?: string;
   listId?: string;
   feedId?: string;
   fetchPages?: number;
@@ -46,6 +47,7 @@ export interface AdapterConfig {
   adapterType: 'GitHubTrendingAdapter' | 'FollowApiAdapter' | 'AISearchAdapter' | 'RSSAdapter';
   enabled: boolean;
   apiUrl: string;
+  isBuiltin?: boolean;
   fetchDays?: number;
   foloCookie?: string;
   items: AdapterItemConfig[];

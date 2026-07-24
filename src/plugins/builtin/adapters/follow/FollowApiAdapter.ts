@@ -51,6 +51,10 @@ export class FollowApiAdapter extends BaseAdapter {
   }
 
   async fetch(config: { apiUrl: string, foloCookie?: string, listId?: string, feedId?: string, fetchPages?: number, view?: number }): Promise<any> {
+    if (!config.apiUrl) {
+      throw new Error(`[FollowApiAdapter: ${this.name}] API 地址未配置`);
+    }
+
     const allData: any[] = [];
     let publishedAfter: string | null = null;
     const fetchPages = config.fetchPages || this.fetchPages;
@@ -82,8 +86,7 @@ export class FollowApiAdapter extends BaseAdapter {
         } as any);
 
         if (!response.ok) {
-          LogService.error(`[FollowApiAdapter: ${this.name}] Failed to fetch page ${i + 1}: ${response.status} ${response.statusText}`);
-          break;
+          throw new Error(`请求第 ${i + 1} 页失败: ${response.status} ${response.statusText}`);
         }
 
         const json: any = await response.json();
@@ -97,12 +100,13 @@ export class FollowApiAdapter extends BaseAdapter {
         allData.push(...pageData);
         publishedAfter = pageData[pageData.length - 1].entries?.publishedAt;
 
-        if (i < this.fetchPages - 1) {
+        if (i < fetchPages - 1) {
           await sleep(Math.random() * 2000 + 1000);
         }
-      } catch (error: any) {
-        LogService.error(`[FollowApiAdapter: ${this.name}] Error fetching page ${i + 1}: ${error.message}`);
-        break;
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        LogService.error(`[FollowApiAdapter: ${this.name}] Error fetching page ${i + 1}: ${message}`);
+        throw error;
       }
     }
 

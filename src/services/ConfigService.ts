@@ -1,6 +1,11 @@
 import { LocalStore } from './LocalStore.js';
 import { defaultSettings } from '../config.js';
 import { SystemSettings } from '../types/config.js';
+import {
+  keepProtectedPluginsOpen,
+  mergeBuiltinAdapters,
+  validateAdapterUpdate
+} from './AdapterConfigPolicy.js';
 
 export class ConfigService {
   private static instance: ConfigService;
@@ -30,12 +35,22 @@ export class ConfigService {
    */
   public async load(): Promise<SystemSettings> {
     const storedSettings = await this.store.get('system_settings');
+    const hasStoredAdapters = storedSettings
+      && Object.prototype.hasOwnProperty.call(storedSettings, 'ADAPTERS');
     
-    // 基础合并
     this.settings = {
       ...defaultSettings,
       ...(storedSettings || {})
     } as SystemSettings;
+    // 环境变量用于部署环境中的密钥注入，优先于数据库中可能残留的空值。
+    const githubTokenFromEnv = process.env.GITHUB_TOKEN?.trim();
+    if (githubTokenFromEnv) {
+      this.settings.GLOBAL_GITHUB_TOKEN = githubTokenFromEnv;
+    }
+    this.settings.ADAPTERS = mergeBuiltinAdapters(
+      hasStoredAdapters ? storedSettings.ADAPTERS : defaultSettings.ADAPTERS
+    );
+    this.settings.CLOSED_PLUGINS = keepProtectedPluginsOpen(this.settings.CLOSED_PLUGINS);
 
     return this.settings;
   }
@@ -45,7 +60,18 @@ export class ConfigService {
   }
 
   public async updateSettings(newSettings: Partial<SystemSettings>): Promise<void> {
-    this.settings = { ...this.settings, ...newSettings };
+    const protectedSettings = { ...newSettings };
+    if (newSettings.ADAPTERS !== undefined) {
+      protectedSettings.ADAPTERS = validateAdapterUpdate(
+        newSettings.ADAPTERS,
+        this.settings.ADAPTERS
+      );
+    }
+    if (newSettings.CLOSED_PLUGINS !== undefined) {
+      protectedSettings.CLOSED_PLUGINS = keepProtectedPluginsOpen(newSettings.CLOSED_PLUGINS);
+    }
+
+    this.settings = { ...this.settings, ...protectedSettings };
     await this.save();
   }
 

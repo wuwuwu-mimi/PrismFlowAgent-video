@@ -27,6 +27,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onMobileClose, version }) => {
     { name: '仪表盘', icon: 'dashboard', path: '/' },
     { name: '内容筛选', icon: 'filter_list', path: '/selection' },
     { name: '生成预览', icon: 'auto_awesome', path: '/generation' },
+    { name: '短视频脚本', icon: 'movie_edit', path: '/video-scripts' },
     { name: '多智能体', icon: 'smart_toy', path: '/agents' },
     { name: '知识与记忆', icon: 'library_books', path: '/knowledge' },
     { name: '历史存档', icon: 'history', path: '/history' },

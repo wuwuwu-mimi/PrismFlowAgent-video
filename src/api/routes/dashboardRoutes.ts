@@ -10,8 +10,8 @@ export async function registerDashboardRoutes(fastify: FastifyInstance, deps: Ro
   fastify.post('/api/dashboard/ingest', async (request, reply) => {
     try {
       const { date } = (request.body as { date?: string }) || {};
-      await context.taskService.runDailyIngestion(date);
-      return { status: 'success' };
+      const result = await context.taskService.runDailyIngestion(date);
+      return { status: 'success', count: result.count };
     } catch (error: any) {
       reply.status(500).send({ error: error.message });
     }
@@ -44,8 +44,8 @@ export async function registerDashboardRoutes(fastify: FastifyInstance, deps: Ro
         config.useProxy = (adapter as any).useProxy;
       }
 
-      await context.taskService.runSingleAdapterIngestion(name, date, config);
-      return { status: 'success' };
+      const result = await context.taskService.runSingleAdapterIngestion(name, date, config);
+      return { status: 'success', count: result.count };
     } catch (error: any) {
       reply.status(500).send({ error: error.message });
     }

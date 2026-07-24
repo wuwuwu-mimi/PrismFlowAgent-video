@@ -316,7 +316,6 @@ export class InteropService {
     const allowedKeys = [
       'ACTIVE_AI_PROVIDER_ID', 
       'AI_PROVIDERS',
-      'ADAPTERS',
       'PUBLISHERS',
       'STORAGES',
       'CATEGORIES',
